@@ -1,0 +1,6 @@
+{
+  "name": "TradeGuard",
+  "description": "Trading rules, risk management strategy tracker, and screenshot trade journal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

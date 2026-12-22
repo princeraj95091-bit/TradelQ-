@@ -1,0 +1,194 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isStringList(list, maxLen) {
+      return list is list &&
+             list.size() <= maxLen &&
+             (list.size() == 0 || list[0] is string);
+    }
+
+    function isValidRiskStrategy(data, userId) {
+      return data.userId == userId &&
+             data.strategyName is string && data.strategyName.size() >= 1 && data.strategyName.size() <= 80 &&
+             data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 6 &&
+             data.accountCapital is number && data.accountCapital > 0 && data.accountCapital <= 1000000000 &&
+             data.maxRiskPercent is number && data.maxRiskPercent > 0 && data.maxRiskPercent <= 25 &&
+             data.minRiskReward is number && data.minRiskReward >= 0.5 && data.minRiskReward <= 50 &&
+             data.maxDailyLossPercent is number && data.maxDailyLossPercent > 0 && data.maxDailyLossPercent <= 50 &&
+             data.maxTradesPerDay is int && data.maxTradesPerDay >= 1 && data.maxTradesPerDay <= 50 &&
+             data.requireStopLoss is bool &&
+             data.notes is string && data.notes.size() <= 600;
+    }
+
+    function isValidTradingRule(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+             data.category is string && data.category in ['ENTRY', 'RISK', 'EXIT', 'PSYCHOLOGY'] &&
+             data.active is bool &&
+             data.priority is int && data.priority >= 0 && data.priority <= 1000;
+    }
+
+    function isValidTradeEntry(data, userId) {
+      return data.userId == userId &&
+             data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 30 &&
+             data.direction is string && data.direction in ['LONG', 'SHORT'] &&
+             data.entryPrice is number && data.entryPrice > 0 && data.entryPrice <= 1000000000 &&
+             data.stopLoss is number && data.stopLoss >= 0 && data.stopLoss <= 1000000000 &&
+             data.targetPrice is number && data.targetPrice >= 0 && data.targetPrice <= 1000000000 &&
+             data.exitPrice is number && data.exitPrice >= 0 && data.exitPrice <= 1000000000 &&
+             data.pnlAmount is number && data.pnlAmount >= -1000000000 && data.pnlAmount <= 1000000000 &&
+             data.riskPercent is number && data.riskPercent >= 0 && data.riskPercent <= 100 &&
+             data.plannedRR is number && data.plannedRR >= 0 && data.plannedRR <= 100 &&
+             data.outcome is string && data.outcome in ['WIN', 'LOSS', 'BREAKEVEN', 'OPEN'] &&
+             data.verdict is string && data.verdict in ['FOLLOWED', 'PARTIAL', 'VIOLATED'] &&
+             isStringList(data.followedRuleIds, 50) &&
+             isStringList(data.brokenRuleIds, 50) &&
+             isStringList(data.followedRuleTitles, 50) &&
+             isStringList(data.brokenRuleTitles, 50) &&
+             data.totalActiveRules is int && data.totalActiveRules >= 0 && data.totalActiveRules <= 50 &&
+             data.compliancePercent is int && data.compliancePercent >= 0 && data.compliancePercent <= 100 &&
+             data.screenshotAttached is bool &&
+             (!('localScreenshotPath' in data) || (data.localScreenshotPath is string && data.localScreenshotPath.size() <= 500)) &&
+             (!('screenshotBase64' in data) || (data.screenshotBase64 is string && data.screenshotBase64.size() <= 160000)) &&
+             data.notes is string && data.notes.size() <= 800 &&
+             data.reflection is string && data.reflection.size() <= 800 &&
+             data.tradedAtMillis is int && data.tradedAtMillis > 0;
+    }
+
+    match /users/{userId}/strategy/{strategyId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(strategyId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(strategyId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'strategyName', 'currencySymbol', 'accountCapital',
+                         'maxRiskPercent', 'minRiskReward', 'maxDailyLossPercent',
+                         'maxTradesPerDay', 'requireStopLoss', 'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'strategyName', 'currencySymbol', 'accountCapital',
+                         'maxRiskPercent', 'minRiskReward', 'maxDailyLossPercent',
+                         'maxTradesPerDay', 'requireStopLoss', 'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidRiskStrategy(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(strategyId) &&
+                       isValidRiskStrategy(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'strategyName', 'currencySymbol', 'accountCapital',
+                         'maxRiskPercent', 'minRiskReward', 'maxDailyLossPercent',
+                         'maxTradesPerDay', 'requireStopLoss', 'notes', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(strategyId);
+    }
+
+    match /users/{userId}/rules/{ruleId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(ruleId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(ruleId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'category', 'active', 'priority', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'category', 'active', 'priority', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidTradingRule(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(ruleId) &&
+                       isValidTradingRule(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'category', 'active', 'priority', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(ruleId);
+    }
+
+    match /users/{userId}/trades/{tradeId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(tradeId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(tradeId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'symbol', 'direction', 'entryPrice', 'stopLoss', 'targetPrice',
+                         'exitPrice', 'pnlAmount', 'riskPercent', 'plannedRR', 'outcome', 'verdict',
+                         'followedRuleIds', 'brokenRuleIds', 'followedRuleTitles', 'brokenRuleTitles',
+                         'totalActiveRules', 'compliancePercent', 'screenshotAttached',
+                         'notes', 'reflection', 'tradedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'symbol', 'direction', 'entryPrice', 'stopLoss', 'targetPrice',
+                         'exitPrice', 'pnlAmount', 'riskPercent', 'plannedRR', 'outcome', 'verdict',
+                         'followedRuleIds', 'brokenRuleIds', 'followedRuleTitles', 'brokenRuleTitles',
+                         'totalActiveRules', 'compliancePercent', 'screenshotAttached',
+                         'localScreenshotPath', 'screenshotBase64',
+                         'notes', 'reflection', 'tradedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidTradeEntry(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(tradeId) &&
+                       isValidTradeEntry(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'symbol', 'direction', 'entryPrice', 'stopLoss', 'targetPrice',
+                         'exitPrice', 'pnlAmount', 'riskPercent', 'plannedRR', 'outcome', 'verdict',
+                         'followedRuleIds', 'brokenRuleIds', 'followedRuleTitles', 'brokenRuleTitles',
+                         'totalActiveRules', 'compliancePercent', 'screenshotAttached',
+                         'localScreenshotPath', 'screenshotBase64',
+                         'notes', 'reflection', 'tradedAtMillis', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(tradeId);
+    }
+  }
+}

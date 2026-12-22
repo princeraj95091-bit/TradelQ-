@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "RiskStrategy": {
+      "title": "RiskStrategy",
+      "description": "User-defined risk management strategy parameters.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "strategyName": { "type": "string", "description": "Name of the trading strategy." },
+        "currencySymbol": { "type": "string", "description": "Currency symbol for capital and PnL." },
+        "accountCapital": { "type": "number", "description": "Total trading account capital." },
+        "maxRiskPercent": { "type": "number", "description": "Maximum allowed risk percentage per trade." },
+        "minRiskReward": { "type": "number", "description": "Minimum target risk-to-reward ratio." },
+        "maxDailyLossPercent": { "type": "number", "description": "Maximum allowed daily loss percentage." },
+        "maxTradesPerDay": { "type": "integer", "description": "Maximum trades allowed per day." },
+        "requireStopLoss": { "type": "boolean", "description": "Whether every trade must have a stop loss." },
+        "notes": { "type": "string", "description": "Strategy playbook summary." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp)." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp)." }
+      },
+      "required": [
+        "userId",
+        "strategyName",
+        "currencySymbol",
+        "accountCapital",
+        "maxRiskPercent",
+        "minRiskReward",
+        "maxDailyLossPercent",
+        "maxTradesPerDay",
+        "requireStopLoss",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TradingRule": {
+      "title": "TradingRule",
+      "description": "A user-authored trading or risk management rule checked before and after each trade.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Rule statement written by the trader." },
+        "category": { "type": "string", "enum": ["ENTRY", "RISK", "EXIT", "PSYCHOLOGY"] },
+        "active": { "type": "boolean", "description": "Whether this rule is currently enforced." },
+        "priority": { "type": "integer", "description": "Ordering priority." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp)." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp)." }
+      },
+      "required": ["userId", "title", "category", "active", "priority", "createdAt", "updatedAt"]
+    },
+    "TradeEntry": {
+      "title": "TradeEntry",
+      "description": "A logged trade with attached screenshot proof and risk/rule compliance audit.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "symbol": { "type": "string", "description": "Traded instrument or ticker." },
+        "direction": { "type": "string", "enum": ["LONG", "SHORT"] },
+        "entryPrice": { "type": "number", "description": "Entry execution price." },
+        "stopLoss": { "type": "number", "description": "Stop-loss price." },
+        "targetPrice": { "type": "number", "description": "Target take-profit price." },
+        "exitPrice": { "type": "number", "description": "Actual exit price if closed." },
+        "pnlAmount": { "type": "number", "description": "Net profit or loss amount." },
+        "riskPercent": { "type": "number", "description": "Actual account risk percentage taken." },
+        "plannedRR": { "type": "number", "description": "Planned reward-to-risk ratio." },
+        "outcome": { "type": "string", "enum": ["WIN", "LOSS", "BREAKEVEN", "OPEN"] },
+        "verdict": { "type": "string", "enum": ["FOLLOWED", "PARTIAL", "VIOLATED"] },
+        "followedRuleIds": { "type": "array", "description": "IDs of rules followed on this trade." },
+        "brokenRuleIds": { "type": "array", "description": "IDs of rules broken on this trade." },
+        "followedRuleTitles": { "type": "array", "description": "Titles of rules followed on this trade." },
+        "brokenRuleTitles": { "type": "array", "description": "Titles of rules broken on this trade." },
+        "totalActiveRules": { "type": "integer", "description": "Total active rules evaluated." },
+        "compliancePercent": { "type": "integer", "description": "Percentage of rules followed (0-100)." },
+        "screenshotAttached": { "type": "boolean", "description": "Whether a trade screenshot was uploaded." },
+        "localScreenshotPath": { "type": "string", "description": "Optional device-local path to full screenshot." },
+        "screenshotBase64": { "type": "string", "description": "Optional compressed JPEG base64 thumbnail for cloud sync." },
+        "notes": { "type": "string", "description": "Setup rationale and execution notes." },
+        "reflection": { "type": "string", "description": "Post-trade discipline reflection." },
+        "tradedAtMillis": { "type": "integer", "description": "Epoch milliseconds when the trade was logged." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp)." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp)." }
+      },
+      "required": [
+        "userId",
+        "symbol",
+        "direction",
+        "entryPrice",
+        "stopLoss",
+        "targetPrice",
+        "exitPrice",
+        "pnlAmount",
+        "riskPercent",
+        "plannedRR",
+        "outcome",
+        "verdict",
+        "followedRuleIds",
+        "brokenRuleIds",
+        "followedRuleTitles",
+        "brokenRuleTitles",
+        "totalActiveRules",
+        "compliancePercent",
+        "screenshotAttached",
+        "notes",
+        "reflection",
+        "tradedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/strategy/{strategyId}": {
+      "schema": { "$ref": "#/entities/RiskStrategy" },
+      "description": "User's risk management strategy configuration."
+    },
+    "/users/{userId}/rules/{ruleId}": {
+      "schema": { "$ref": "#/entities/TradingRule" },
+      "description": "User's custom trading rules."
+    },
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/TradeEntry" },
+      "description": "User's logged trades with screenshots and rule compliance audits."
+    }
+  }
+}

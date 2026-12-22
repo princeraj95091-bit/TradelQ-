@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">TradeGuard</string>
+    <string name="tagline">Write your rules. Prove your discipline.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_journal">Journal</string>
+    <string name="nav_rules">Rules</string>
+    <string name="nav_calculator">Risk Calc</string>
+    <string name="log_trade">Log Trade</string>
+    <string name="add_rule">Add Rule</string>
+    <string name="save_strategy">Save Strategy</string>
+    <string name="upload_screenshot">Upload Screenshot</string>
+    <string name="change_screenshot">Change Screenshot</string>
+</resources>
